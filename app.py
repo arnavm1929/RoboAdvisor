@@ -8,13 +8,68 @@ import plotly.express as px
 from modules.risk_profile import calculate_risk_profile
 from modules.goals import Goal, describe_goal_plan
 
-# 1. PAGE CONFIGURATION
+
+
+
+# Set page config with collapsed sidebar by default
 st.set_page_config(
     page_title="Robo Advisor",
     page_icon="🚀",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
+# Add custom CSS to style the sidebar toggle button
+st.markdown("""
+    <style>
+        .sidebar-toggle {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+            background: linear-gradient(90deg, #6C28FE, #FF007A);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+        .sidebar-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(108, 40, 254, 0.5);
+        }
+        [data-testid="stSidebar"] {
+            transition: transform 0.3s ease;
+        }
+        .sidebar-collapsed {
+            transform: translateX(-100%);
+        }
+    </style>
+""", unsafe_allow_html=True)
+
+# Toggle sidebar visibility
+if 'sidebar_visible' not in st.session_state:
+    st.session_state.sidebar_visible = False
+
+
+
+def show_disclaimer():
+    """Display the application disclaimer"""
+    st.markdown(
+        """
+        <div class="disclaimer">
+            <strong>Disclaimer:</strong> This tool provides informational insights only and does not constitute financial advice. Outputs are model-based and may not reflect actual outcomes. Please consult a qualified financial advisor before making decisions.
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 # 2. CUSTOM CSS (Rocket Theme + Screenshot Styles)
 def apply_custom_styling():
@@ -25,8 +80,8 @@ def apply_custom_styling():
             /* GLOBAL THEME */
             html, body, [class*="css"] {
                 font-family: 'Poppins', sans-serif;
-                background-color: #050A18;
-                color: #ffffff;
+                background-color: #111111;
+                color: #FFFFFF;
             }
             
             /* HIDE DEFAULTS */
@@ -36,20 +91,16 @@ def apply_custom_styling():
             
             /* BACKGROUND */
             .stApp {
-                background: #050A18;
-                background-image: 
-                    linear-gradient(120deg, rgba(255, 0, 122, 0.15) 0%, rgba(108, 40, 254, 0.15) 50%, rgba(0, 240, 255, 0.15) 100%);
+                background: #111111;
                 background-attachment: fixed;
             }
 
             /* TEXT */
-            h1, h2, h3, h4 { color: white !important; font-weight: 700 !important; }
-            p, label, li, span { color: #cbd5e1 !important; }
+            h1, h2, h3, h4 { color: #FFFFFF !important; font-weight: 700 !important; }
+            p, label, li, span { color: #D1D5DB !important; }
             
             .gradient-text {
-                background: -webkit-linear-gradient(0deg, #00F0FF, #6C28FE);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
+                color: #008A43 !important;
                 font-weight: 800;
             }
             .big-hero-text {
@@ -62,36 +113,38 @@ def apply_custom_styling():
             .stTextInput > div > div > input, 
             .stNumberInput > div > div > input, 
             .stSelectbox > div > div > div {
-                background-color: rgba(30, 41, 59, 0.8) !important;
-                color: white !important;
-                border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                background-color: #1A1A1A !important;
+                color: #FFFFFF !important;
+                border: 1px solid rgba(255, 255, 255, 0.08) !important;
                 border-radius: 12px !important;
             }
 
             /* BUTTONS */
             .stButton > button {
-                background: linear-gradient(90deg, #6C28FE, #FF007A);
+                background: #008A43;
                 color: white;
                 border: none;
                 border-radius: 50px;
                 padding: 0.5rem 1.5rem;
                 font-weight: 600;
-                transition: transform 0.2s;
+                transition: all 0.2s;
+                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
             }
             .stButton > button:hover {
-                transform: scale(1.05);
-                box-shadow: 0 0 15px rgba(108, 40, 254, 0.5);
+                background: #00773A;
+                transform: translateY(-1px);
+                box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
                 color: white !important;
             }
 
             /* CARDS */
             .card-like {
-                background-color: rgba(17, 24, 39, 0.6);
+                background-color: #1A1A1A;
                 padding: 1.5rem;
-                border-radius: 1rem;
+                border-radius: 0.75rem;
                 border: 1px solid rgba(255,255,255,0.08);
                 margin-bottom: 1rem;
-                backdrop-filter: blur(10px);
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
             }
 
             /* METRICS */
@@ -104,13 +157,85 @@ def apply_custom_styling():
 
             /* PILLS (For Goals/Risk) */
             .pill {
-                display: inline-block; padding: 0.2rem 0.8rem; border-radius: 999px;
-                font-size: 0.75rem; font-weight: 600; color: white !important;
+                display: inline-block; 
+                padding: 0.25rem 0.75rem; 
+                border-radius: 999px;
+                font-size: 0.75rem; 
+                font-weight: 600; 
+                color: white !important;
             }
-            .pill-green { background-color: rgba(34, 197, 94, 0.2); border: 1px solid rgba(34, 197, 94, 0.5); }
-            .pill-yellow { background-color: rgba(251, 191, 36, 0.2); border: 1px solid rgba(251, 191, 36, 0.5); }
-            .pill-red { background-color: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); }
+            .pill-green { 
+                background-color: rgba(0, 138, 67, 0.2); 
+                border: 1px solid rgba(0, 138, 67, 0.4); 
+                color: #00C853 !important;
+            }
+            .pill-yellow { 
+                background-color: rgba(255, 171, 0, 0.2); 
+                border: 1px solid rgba(255, 171, 0, 0.4); 
+                color: #FFC107 !important;
+            }
+            .pill-red { 
+                background-color: rgba(255, 82, 82, 0.2); 
+                border: 1px solid rgba(255, 82, 82, 0.4);
+                color: #FF5252 !important;
+            }
         </style>
+    """, unsafe_allow_html=True)
+
+    # Chat input styling
+    st.markdown("""
+    <style>
+        /* Style for the chat input */
+        .stChatInputContainer {
+            padding-bottom: 0 !important;
+            margin-bottom: 0 !important;
+            margin-top: 1rem !important;
+        }
+        
+        /* Style for the input field */
+        .stChatInputContainer textarea {
+            background: #1A1A1A !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 12px !important;
+            color: #FFFFFF !important;
+            padding: 0.8rem 1rem !important;
+            font-size: 1rem;
+            resize: none;
+            min-height: 56px !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1) !important;
+            transition: all 0.2s ease !important;
+        }
+        
+        .stChatInputContainer textarea:focus {
+            border-color: #009A4A !important;
+            box-shadow: 0 0 0 2px rgba(0, 154, 74, 0.2) !important;
+            outline: none !important;
+        }
+        
+        /* Disclaimer styling */
+        .disclaimer {
+            margin-top: 2.5rem;
+            padding-top: 1rem;
+            font-size: 0.75rem;               /* smaller, professional */
+            line-height: 1.6;
+            color: #9CA3AF;                   /* muted gray */
+            text-align: center;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            opacity: 0.75;                    /* quieter presence */
+        }
+
+        /* Optional divider above disclaimer */
+        .disclaimer::before {
+            content: "";
+            display: block;
+            width: 60px;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            margin: 0 auto 1rem auto;
+        }
+    </style>
     """, unsafe_allow_html=True)
 
 apply_custom_styling()
@@ -286,116 +411,226 @@ def get_detailed_investment_split(profile: str, years: int):
         else: split = [{"Bucket": "Debt", "Percent": 45}, {"Bucket": "Cash", "Percent": 25}, {"Bucket": "Hybrid", "Percent": 30}]
     return split
 
-# ---------- GLOBAL NAVIGATION ----------
-c1, c2, c3, c4, c5 = st.columns([0.4, 0.15, 0.15, 0.15, 0.15])
-with c1: st.markdown("### 🚀 Robo<span class='gradient-text'>Advisor</span>", unsafe_allow_html=True)
-with c2: 
-    if st.button("Home", use_container_width=True): st.session_state.current_page = "home"; st.rerun()
-with c3: 
-    if st.button("Planner", use_container_width=True): st.session_state.current_page = "chat"; st.rerun()
-with c4: 
-    if st.button("Budget", use_container_width=True): st.session_state.current_page = "budget"; st.rerun()
-with c5: 
-    if st.button("Analytics", use_container_width=True): st.session_state.current_page = "analytics"; st.rerun()
-st.markdown("<br>", unsafe_allow_html=True)
+# ---------- SIDEBAR NAVIGATION ----------
+# Sidebar header with gradient text
+st.sidebar.markdown("""
+    <style>
+        .sidebar-header {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        .sidebar-subheader {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-bottom: 1.5rem;
+        }
+        .sidebar-section {
+            margin-bottom: 1.5rem;
+        }
+        .sidebar-btn {
+            width: 100%;
+            margin: 0.5rem 0;
+            border-radius: 8px !important;
+            transition: all 0.3s ease !important;
+        }
+        .sidebar-btn:hover {
+            transform: translateX(5px) !important;
+            box-shadow: 0 4px 12px rgba(108, 40, 254, 0.3) !important;
+        }
+        .sidebar-divider {
+            border-color: rgba(255, 255, 255, 0.1) !important;
+            margin: 1.5rem 0;
+        }
+    </style>
+    <div class='sidebar-header'>🚀 Robo<span style='color: #008A43;'>Advisor</span></div>
+    <div class='sidebar-subheader' style='color: #9CA3AF;'>💸 Personal finance helper</div>
+""", unsafe_allow_html=True)
 
+# Navigation menu
+nav_items = [
+    (" Home", "home"),
+    (" Planner", "chat"),
+    (" Budget", "budget"),
+    (" Analytics", "analytics"),
+    (" Contact", "contact")
+]
+
+# Render navigation buttons
+for item in nav_items:
+    label, page_key = item
+    if st.sidebar.button(
+        label,
+        key=f"nav_{page_key}",
+        use_container_width=True,
+        type="primary" if st.session_state.current_page == page_key else "secondary"
+    ):
+        st.session_state.current_page = page_key
+        st.rerun()
+
+
+# Expose the current page variable
 page = st.session_state.current_page
+
 
 # === HOME PAGE ===
 if page == "home":
-    col_text, col_img = st.columns([1, 1], gap="large")
-    with col_text:
-        st.markdown("<div style='height: 50px;'></div>", unsafe_allow_html=True)
-        st.markdown("<h1 class='big-hero-text'>Boost Your <br><span class='gradient-text'>Future Wealth</span></h1>", unsafe_allow_html=True)
-        st.markdown("<p style='font-size: 1.2rem; opacity: 0.8;'>Smart, risk-aware financial planning powered by algorithms.</p>", unsafe_allow_html=True)
-        c_h1, c_h2 = st.columns(2)
-        with c_h1:
-            if st.button("Start Planning ➝", use_container_width=True): st.session_state.current_page = "chat"; st.rerun()
-        with c_h2:
-            if st.button("Check Budget ➝", use_container_width=True): st.session_state.current_page = "budget"; st.rerun()
-        st.markdown("<br><div class='card-like'><p> Create Your Plans Now &nbsp;&nbsp;</p></div>", unsafe_allow_html=True)
-    with col_img: st.markdown(ROCKET_SVG, unsafe_allow_html=True)
+    st.markdown("""
+    <style>
+        .home-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0.5rem 1rem 2rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+        }
+        .hero-content {
+            margin: 0.5rem 0 1rem;
+        }
+        .big-hero-text {
+            font-size: 3rem;
+            margin: 0 0 0.5rem 0;
+            line-height: 1.2;
+        }
+        .button-container {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+        .button-container .stButton {
+            flex: 0 1 200px;
+        }
+        @media (max-width: 768px) {
+            .big-hero-text {
+                font-size: 2.2rem;
+            }
+            .hero-content p {
+                font-size: 1.1rem;
+                margin-bottom: 0.5rem; 
+            }
+        }
+    </style>
+    <div class="home-container">
+        <div class="hero-content">
+            <h1 class="big-hero-text">Boost Your <span class="gradient-text">Future Wealth</span></h1>
+            <p style="font-size: 1.2rem; opacity: 0.8; margin: 0 auto 0.5rem; max-width: 600px;">Smart, risk-aware financial planning powered by algorithms.</p>
+        </div>
+    """, unsafe_allow_html=True)
+    
+    # Container for centered buttons
+    container = st.container()
+    with container:
+        # Create three columns - the middle column contains the buttons
+        left_col, center_col, right_col = st.columns([1, 2, 1])
+        
+        with center_col:
+            # Create two columns for the buttons
+            btn_col1, btn_col2 = st.columns(2)
+            
+            with btn_col1:
+                if st.button("Start Planning", use_container_width=True):
+                    st.session_state.current_page = "chat"
+                    st.rerun()
+            
+            with btn_col2:
+                if st.button("Check Budget", use_container_width=True):
+                    st.session_state.current_page = "budget"
+                    st.rerun()
+    
+    # Add some vertical spacing
+    st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
+    
+    # Add disclaimer
+    show_disclaimer()
+    
+    st.markdown("</div>", unsafe_allow_html=True)
 
-# === CHAT / PLANNER PAGE (EXACT ORIGINAL LOGIC RESTORED) ===
+# === CHAT / PLANNER PAGE ===
 elif page == "chat":
-    # Top nav logic from original (Nav is already global, but this matches local logic)
-    nav_left, nav_center, nav_right = st.columns([1, 1, 1])
-    with nav_left:
-        if st.button("← Home", use_container_width=True): st.session_state.current_page = "home"; st.rerun()
-    with nav_center:
-        if st.button("Budget Planner", use_container_width=True): st.session_state.current_page = "budget"; st.rerun()
-    with nav_right:
-        if st.button("Analytics →", use_container_width=True): st.session_state.current_page = "analytics"; st.rerun()
-
-    st.markdown("---")
-
-    # Risk & Assumptions Toggle + Goal Type (Original Layout)
-    top_row = st.columns([2, 3, 3])
-    with top_row[0]:
-        if st.button("⚙️ Risk & assumptions", use_container_width=True):
-            st.session_state.show_risk_panel = not st.session_state.show_risk_panel
-            st.rerun()
-
-    with top_row[1]:
+    # Create two main columns - left for chat, right for settings
+    left_col, right_col = st.columns([2, 1])
+    
+    # Left Column: Chat Interface
+    with left_col:
+        # Add disclaimer at the top of the chat page
+        show_disclaimer()
+        st.subheader("💬 Chat with your robo-advisor")
+        st.caption("Describe your financial goal in natural language. I'll use your settings to create a personalized plan.")
+        
+        # Quick Examples
+        st.markdown("**Try these examples:**")
+        qc1, qc2, qc3 = st.columns(3)
+        with qc1:
+            if st.button("💻 1L in 3 yrs", use_container_width=True): 
+                st.session_state.prefill_text = "Plan a SIP for 1 lakh in 3 years"
+        with qc2:
+            if st.button("🏠 50L in 15 yrs", use_container_width=True): 
+                st.session_state.prefill_text = "Plan a SIP for 50 lakh in 15 years"
+        with qc3:
+            if st.button("🎓 20L in 10 yrs @ 12%", use_container_width=True): 
+                st.session_state.prefill_text = "Plan a SIP for 20 lakh in 10 years at 12%"
+    
+    # Right Column: Settings and Risk Panel
+    with right_col:
+        st.markdown("### ⚙️ Settings")
+        
+        # Goal Type Selection
         st.session_state.goal_type = st.selectbox(
             "Goal type",
             list(GOAL_TYPES.keys()),
             index=list(GOAL_TYPES.keys()).index(st.session_state.goal_type),
+            key="goal_type_select"
         )
-    with top_row[2]:
+        
+        # Show goal type details
         gt_meta = GOAL_TYPES[st.session_state.goal_type]
         st.markdown(
-            f"**{gt_meta['icon']} {st.session_state.goal_type} goal** \n"
-            f"{gt_meta['note']}"
+            f"**{gt_meta['icon']} {st.session_state.goal_type} goal**  \
+            {gt_meta['note']}  \
+            Typical range: {gt_meta['amount_hint']}",
+            unsafe_allow_html=True
         )
+        
+        # Risk Panel Toggle
+        with st.expander("⚙️ Risk & Assumptions", expanded=st.session_state.show_risk_panel):
+            st.session_state.show_risk_panel = True
+            st.markdown("#### Risk Profile")
+            
+            # Risk inputs in a clean layout
+            st.session_state.age = st.number_input("Age", 18, 80, value=st.session_state.age, step=1)
+            st.session_state.income_stability = st.slider("Income stability (1–5)", 1, 5, st.session_state.income_stability, 
+                                                         help="1 = Very unstable, 5 = Very stable")
+            st.session_state.horizon_years = st.slider("Typical investment horizon (years)", 1, 40, st.session_state.horizon_years)
+            
+            st.markdown("#### Market Behavior")
+            st.session_state.crash_reaction = st.slider("Reaction to crashes (1–5)", 1, 5, st.session_state.crash_reaction,
+                                                       help="1 = Panic, 5 = Stay calm")
+            st.session_state.dip_behavior = st.slider("If portfolio drops 10% (1=sell, 5=buy more)", 1, 5, st.session_state.dip_behavior)
+            
+            st.markdown("#### Assumptions")
+            st.session_state.inflation = st.slider("Expected inflation (%)", 0.0, 10.0, st.session_state.inflation, step=0.5)
+            st.session_state.monthly_income = st.number_input("Approx. monthly income (₹)", min_value=0.0, 
+                                                             value=st.session_state.monthly_income, step=5000.0)
+            
+            if st.button("Update Profile", use_container_width=True, type="primary"):
+                age_score = 5 if st.session_state.age < 30 else 3 if st.session_state.age < 50 else 1
+                answers = [age_score, st.session_state.income_stability, st.session_state.horizon_years / 5,
+                          st.session_state.crash_reaction, st.session_state.experience, st.session_state.dip_behavior]
+                profile = calculate_risk_profile(answers)
+                st.session_state.risk_profile = profile
+                st.success(f"Profile updated: **{profile}**")
 
-    # Risk Panel (Original Layout - Expandable below)
-    if st.session_state.show_risk_panel:
-        st.markdown("#### ⚙️ Configure risk profile & assumptions")
-        with st.container():
-            c1, c2, c3 = st.columns(3)
-            with c1:
-                st.session_state.age = st.number_input("Age", 18, 80, value=st.session_state.age, step=1)
-                st.session_state.income_stability = st.slider("Income stability (1–5)", 1, 5, st.session_state.income_stability)
-                st.session_state.horizon_years = st.slider("Typical investment horizon (years)", 1, 40, st.session_state.horizon_years)
-            with c2:
-                st.session_state.crash_reaction = st.slider("Reaction to crashes (1–5)", 1, 5, st.session_state.crash_reaction)
-                st.session_state.experience = st.slider("Investment experience (1–5)", 1, 5, st.session_state.experience)
-                st.session_state.dip_behavior = st.slider("If portfolio drops 10% (1=sell, 5=buy more)", 1, 5, st.session_state.dip_behavior)
-            with c3:
-                st.session_state.inflation = st.slider("Expected inflation (%)", 0.0, 10.0, st.session_state.inflation, step=0.5)
-                st.session_state.monthly_income = st.number_input("Approx. monthly income (₹)", min_value=0.0, value=st.session_state.monthly_income, step=5000.0)
-
-                if st.button("Update risk profile", use_container_width=True):
-                    age_score = 5 if st.session_state.age < 30 else 3 if st.session_state.age < 50 else 1
-                    answers = [age_score, st.session_state.income_stability, st.session_state.horizon_years / 5,
-                               st.session_state.crash_reaction, st.session_state.experience, st.session_state.dip_behavior]
-                    profile = calculate_risk_profile(answers)
-                    st.session_state.risk_profile = profile
-                    st.success(f"Risk profile updated: **{profile}**")
-
-        st.caption("These settings influence how your plans and suggestions are interpreted.")
-
-    st.markdown("---")
-    st.subheader("💬 Chat with your robo-advisor")
-    st.caption("Describe your financial goal in natural language. I'll use your goal type, risk profile & inflation settings.")
-
-    # Quick Examples (Original Layout)
-    qc1, qc2, qc3 = st.columns(3)
-    with qc1:
-        if st.button("💻 1L in 3 yrs"): st.session_state.prefill_text = "Plan a SIP for 1 lakh in 3 years"
-    with qc2:
-        if st.button("🏠 50L in 15 yrs"): st.session_state.prefill_text = "Plan a SIP for 50 lakh in 15 years"
-    with qc3:
-        if st.button("🎓 20L in 10 yrs @ 12%"): st.session_state.prefill_text = "Plan a SIP for 20 lakh in 10 years at 12%"
-
-    # Chat History
+    # --- Chat History Render ---
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+    
+    # --- Chat Input ---
+    with left_col:
+        user_input = st.chat_input("Describe your goal (e.g., 'Plan a SIP for 20 lakh in 10 years at 12%')")
 
-    # Input
-    user_input = st.chat_input("Describe your goal (e.g., 'Plan a SIP for 20 lakh in 10 years at 12%')")
 
     if st.session_state.prefill_text and not user_input:
         user_input = st.session_state.prefill_text
@@ -490,6 +725,8 @@ elif page == "chat":
 # === BUDGET PAGE ===
 elif page == "budget":
     st.markdown("## 💰 Income & Budget")
+    show_disclaimer()
+    
     col_in, col_sum = st.columns([1, 1])
     with col_in:
         st.markdown("#### Monthly Inputs")
@@ -541,26 +778,25 @@ elif page == "budget":
         else:
             st.markdown("✅ **Priority 1:** Maximize Goal SIPs.")
             suggestions = get_investment_suggestions(st.session_state.risk_profile, "General", 10)
-            for s in suggestions[:2]: st.markdown(f"- **{s['title']}**: {s['desc']}")
 
 # === ANALYTICS / DASHBOARD ===
 elif page == "analytics":
-    st.markdown("## 📊 Wealth Dashboard")
+    st.markdown("## Wealth Dashboard")
+    show_disclaimer()
+    
     tab_ov, tab_whatif, tab_alloc, tab_goals = st.tabs(["Overview", "What-if", "Allocation", "Saved Goals"])
-    lp = st.session_state.last_plan
     with tab_ov:
+        lp = st.session_state.last_plan
         if lp:
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Target", f"₹{lp['inflated_target']:,.0f}")
-            c2.metric("SIP", f"₹{lp['sip']:,.0f}")
-            c3.metric("Risk", lp['risk_profile'])
             insights = generate_insights(lp)
             st.markdown("#### Insights")
-            for i in insights: st.markdown(f"- {i}")
+            for i in insights: 
+                st.markdown(f"- {i}")
             sched = sip_growth_schedule(lp['sip'], lp['years'], lp['return'])
             df_chart = pd.DataFrame(sched, columns=["Year", "Corpus"])
             st.line_chart(df_chart, x="Year", y="Corpus")
-        else: st.info("Plan a goal to see overview.")
+        else: 
+            st.info("Plan a goal to see overview.")
     with tab_whatif:
         if lp:
             st.markdown("#### Simulation")
@@ -627,3 +863,5 @@ elif page == "analytics":
 </div>
 """, unsafe_allow_html=True)
         else: st.info("No saved goals. Use the Planner to create one.")
+
+
